@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Text Compression Engine</title>
+  <meta name="description" content="Lossless in-browser text compression: shorten any string's character count and UTF-8 byte size, and restore it exactly.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M8 11h16M8 16h10M8 21h13' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="34" height="34">
+          <rect width="32" height="32" rx="7" fill="url(#lg)"/>
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#06b6d4"/>
+          </linearGradient></defs>
+          <path d="M8 11h16M8 16h10M8 21h13" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Text Compression Engine</h1>
+        <p>Lossless · runs 100% in your browser · nothing leaves this page</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">Lossless round-trip</span>
+      <span class="badge">Dictionary + DEFLATE</span>
+      <span class="badge">No dependencies</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ COMPRESS ============ -->
+    <section class="card" id="compress-card">
+      <div class="card-head">
+        <h2><span class="step">1</span> Compress</h2>
+        <div class="samples">
+          <span>Try:</span>
+          <button type="button" class="chip" data-sample="prose">Prose</button>
+          <button type="button" class="chip" data-sample="json">JSON</button>
+          <button type="button" class="chip" data-sample="log">Logs</button>
+        </div>
+      </div>
+
+      <textarea id="input" placeholder="Type or paste any text — English prose, JSON, logs, emoji, any language…" spellcheck="false"></textarea>
+      <div class="row meta-row">
+        <span id="input-count" class="count">0 chars · 0 bytes</span>
+        <div class="controls">
+          <label class="opt" title="Base85 keeps UTF-8 byte size minimal; the default keeps the visible character count minimal.">
+            <input type="radio" name="encoding" value="chars" checked> smallest <b>character count</b>
+          </label>
+          <label class="opt" title="Minimizes UTF-8 byte size — best when the payload is stored or transmitted as bytes.">
+            <input type="radio" name="encoding" value="bytes"> smallest <b>byte size</b>
+          </label>
+          <label class="opt" title="Apply Unicode NFC normalization so equivalent strings compress identically.">
+            <input type="checkbox" id="canonicalize" checked> canonicalize (NFC)
+          </label>
+        </div>
+        <button id="btn-compress" class="btn primary">Compress ↓</button>
+      </div>
+
+      <div id="compress-error" class="error hidden" role="alert"></div>
+
+      <div id="result" class="result hidden">
+        <div class="stats">
+          <div class="stat">
+            <span class="label">Original</span>
+            <span class="value" id="stat-original">–</span>
+          </div>
+          <div class="stat">
+            <span class="label">Compressed</span>
+            <span class="value" id="stat-compressed">–</span>
+          </div>
+          <div class="stat accent">
+            <span class="label">Character reduction</span>
+            <span class="value" id="stat-reduction">–</span>
+          </div>
+          <div class="stat">
+            <span class="label">Byte change</span>
+            <span class="value" id="stat-bytes">–</span>
+          </div>
+        </div>
+        <div class="bar" aria-hidden="true">
+          <div id="bar-fill" class="bar-fill"></div>
+        </div>
+        <p class="mode-line">Pipeline: <span id="stat-mode">–</span></p>
+        <div class="payload-wrap">
+          <textarea id="output" class="payload" readonly spellcheck="false"></textarea>
+          <div class="payload-actions">
+            <button id="btn-copy" class="btn small">Copy</button>
+            <button id="btn-to-decomp" class="btn small">→ Send to decompressor</button>
+            <span id="verify-badge" class="verify-badge hidden"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ DECOMPRESS ============ -->
+    <section class="card" id="decompress-card">
+      <div class="card-head">
+        <h2><span class="step">2</span> Decompress</h2>
+        <span class="hint">Paste a TCE string — e.g. <code>t.1.a</code> or one starting with <code>z.</code>/<code>p.</code></span>
+      </div>
+      <textarea id="compressed-in" placeholder="Paste the compressed string here…" spellcheck="false"></textarea>
+      <div class="row meta-row">
+        <span id="compressed-count" class="count">0 chars</span>
+        <div class="controls">
+          <button id="btn-from-comp" class="btn small ghost" type="button">← Copy from compressor</button>
+        </div>
+        <button id="btn-decompress" class="btn primary">Decompress ↑</button>
+      </div>
+      <div id="decompress-error" class="error hidden" role="alert"></div>
+      <div id="restored" class="result hidden">
+        <div class="stats">
+          <div class="stat accent">
+            <span class="label">Restored</span>
+            <span class="value" id="stat-restored">–</span>
+          </div>
+          <div class="stat">
+            <span class="label">Integrity</span>
+            <span class="value" id="stat-integrity">–</span>
+          </div>
+        </div>
+        <div class="payload-wrap">
+          <textarea id="restored-output" class="payload" readonly spellcheck="false"></textarea>
+          <div class="payload-actions">
+            <button id="btn-copy-2" class="btn small">Copy restored text</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <details>
+      <summary>How the engine works</summary>
+      <ol>
+        <li><b>Adaptive token dictionary</b> — repeated English words and phrases get 1-byte token IDs taken from byte values that never occur in your input, chosen in canonical order; the tiny token table travels inside the stream.</li>
+        <li><b>DEFLATE</b> — the browser's native compressor replaces repeated patterns with back-references and encodes frequent bytes in fewer bits.</li>
+        <li><b>Final packing</b> — the byte stream becomes either Unicode characters (7 bytes ⇄ 4 chars, fewest characters) or Base85 (4 bytes ⇄ 5 chars, fewest UTF-8 bytes).</li>
+        <li><b>Fallbacks</b> — incompressible input is stored raw (<code>r</code>), tiny inputs verbatim (<code>t</code>), so the output is never uselessly larger and the round-trip is always exact.</li>
+      </ol>
+      <p class="footnote">Honest math: no engine can shorten <i>every</i> string by 80% (there are fewer short strings than long ones). This engine shrinks typical text by 50–97% in characters — and it always shows you the real number, verified by an automatic round-trip check.</p>
+    </details>
+  </footer>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
